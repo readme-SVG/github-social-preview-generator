@@ -263,6 +263,9 @@ function buildGallery() {
             <div class="collection-card-label">${item.name}<span>${item.category}</span></div>
         </button>`
     ).join('');
+    $('browse-templates').firstChild.textContent = `Browse all ${TEMPLATES.length} templates `;
+    $('template-total').textContent = `${TEMPLATES.length} layouts`;
+    $('filter-count').textContent = `${TEMPLATES.length} designs`;
 
     $('palette-row').innerHTML = Object.entries(THEMES)
         .map(([key, theme]) =>

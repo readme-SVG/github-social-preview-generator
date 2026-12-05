@@ -41,6 +41,14 @@ export const TEMPLATES = [
     { id: 'badge', name: 'Badge', description: 'A collector’s edition of your project.', category: 'Announcement', layout: 'badge', background: 'solid', decoration: 'rings', typography: 'wide' },
     { id: 'chromatic', name: 'Chromatic', description: 'A flowing ribbon across a slanted canvas.', category: 'Showcase', layout: 'diagonal', background: 'mesh', decoration: 'ribbon', typography: 'sans' },
     { id: 'stack', name: 'Stack', description: 'Layered panels, deliberate proportions.', category: 'Insights', layout: 'stacked', background: 'solid', decoration: 'tiles', typography: 'mono' },
+    { id: 'brutalist', name: 'Brutalist', description: 'Unpolished edges and unapologetic type.', category: 'Showcase', layout: 'poster', background: 'halftone', decoration: 'contour', typography: 'mono' },
+    { id: 'botanica', name: 'Botanica', description: 'A softer, nature-inspired frame for your work.', category: 'Minimal', layout: 'frame', background: 'dots', decoration: 'flower', typography: 'serif', appearance: 'light' },
+    { id: 'kinetic', name: 'Kinetic', description: 'Movement, contrast and a little momentum.', category: 'Showcase', layout: 'wave', background: 'diagonal', decoration: 'ribbon', typography: 'wide' },
+    { id: 'atelier', name: 'Atelier', description: 'A considered editorial layout with room to breathe.', category: 'Minimal', layout: 'columns', background: 'mesh', decoration: 'flower', typography: 'serif', appearance: 'light' },
+    { id: 'topography', name: 'Topography', description: 'A technical map of everything you are building.', category: 'Technical', layout: 'network', background: 'grid', decoration: 'contour', typography: 'mono' },
+    { id: 'postcard', name: 'Postcard', description: 'A bright, tactile note from your project.', category: 'Announcement', layout: 'capsule', background: 'halftone', decoration: 'arcs', typography: 'wide', appearance: 'light' },
+    { id: 'launchpad', name: 'Launchpad', description: 'A vivid, forward-looking project introduction.', category: 'Announcement', layout: 'badge', background: 'mesh', decoration: 'prism', typography: 'sans' },
+    { id: 'archive', name: 'Archive', description: 'A well-organized record of your repository.', category: 'Insights', layout: 'dossier', background: 'dots', decoration: 'tiles', typography: 'serif', appearance: 'light' },
 ];
 export const GENERATED_TEMPLATE = { id: 'generated', name: 'Generated composition', description: 'A unique layout, built from your choices.', category: 'Generator' };
 export const LAYOUTS = ['poster', 'split', 'stacked', 'orbital', 'frame', 'columns', 'diagonal', 'network', 'dossier', 'capsule', 'banner', 'wave', 'quadrant', 'stripe', 'mosaic', 'badge'];
