@@ -14,13 +14,21 @@ const MAX_CACHE_SIZE = 100; // Prevent memory leak in long-running sessions
  * @throws {Error} If the request fails, times out, or encounters network issues.
  */
 async function getJson(url, signal) {
-    // Cache lookup with TTL validation
-    const saved = cache.get(url);
-    if (saved && Date.now() - saved.time < CACHE_TTL_MS) {
-        return saved.data;
+    if (signal?.aborted) {
+        throw new DOMException('Request aborted', 'AbortError');
     }
 
-    // Cleanup cache if exceeding size limit (LRU-like eviction)
+    const saved = cache.get(url);
+    if (saved && Date.now() - saved.time < CACHE_TTL_MS) {
+        cache.delete(url);
+        cache.set(url, saved);
+        return saved.data;
+    }
+    if (saved) {
+        cache.delete(url);
+    }
+
+    // Evict the least recently used entry before adding a new response.
     if (cache.size >= MAX_CACHE_SIZE) {
         const firstKey = cache.keys().next().value;
         cache.delete(firstKey);
@@ -52,9 +60,7 @@ async function getJson(url, signal) {
                 throw new Error('Repository not found. Check the name and ensure it is public.');
             }
             if (response.status === 403 || response.status === 429) {
-                const resetHeader = response.headers.get('x-ratelimit-reset');
-                const resetTime = resetHeader ? new Date(Number(resetHeader) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-                throw new Error(`GitHub rate limit reached. Retry later. Existing card remains editable.`);
+                throw new Error('GitHub rate limit reached. Retry later. Existing card remains editable.');
             }
             throw new Error(`GitHub API returned ${response.status}. Please retry.`);
         }
@@ -68,7 +74,7 @@ async function getJson(url, signal) {
             throw new Error('GitHub request timed out. Please try again.');
         }
         if (error instanceof TypeError) {
-            throw new Error('Network connection failed. Connect to GitHub; existing card remains available.');
+            throw new Error('Network connection failed. Please connect to GitHub; existing card remains available.');
         }
         throw error;
     } finally {

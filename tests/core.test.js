@@ -55,8 +55,9 @@ test('Unicode design links round trip and do not include a data snapshot', () =>
     assert.equal(result.design.description, d.description); assert.equal(result.repo, repo.fullName);
     assert.equal(readDesignLink('#anything'), null); assert.throws(() => readDesignLink('#design=bad!'));
 });
-test('all thirty templates render every canvas size with unique SVG references', () => {
-    assert.equal(TEMPLATES.length, 30);
+test('all templates render every canvas size with unique SVG references', () => {
+    assert.equal(TEMPLATES.length, 38);
+    assert.equal(new Set(TEMPLATES.map((template) => template.id)).size, TEMPLATES.length);
     const ids = new Set();
     for (const template of TEMPLATES) for (const [format, size] of Object.entries(FORMATS)) {
         const svg = renderCard(repo, { ...DEFAULT_DESIGN, template: template.id, format });

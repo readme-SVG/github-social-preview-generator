@@ -6,8 +6,8 @@
   "description": "A browser-native GitHub repository card studio",
   "scripts": {
     "start": "python server.py",
-    "test": "node --test tests/*.test.js",
-    "lint": "node scripts/check.js"
+    "test": "node --test tests/*.test.js && python -m unittest discover -s tests -p 'test_*.py'",
+    "lint": "node scripts/check.js && python -m py_compile server.py 'trigger action/trigger_action.py' tests/test_server.py"
   },
   "engines": { "node": ">=20" }
 }

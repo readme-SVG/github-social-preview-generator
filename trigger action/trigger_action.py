@@ -46,12 +46,14 @@ Attributes:
         when the triggering event is a push.
 """
 
-import os
 import json
+import os
 import re
 import time
+from urllib.parse import quote
+
 import requests
-from github import Github, Auth
+from github import Auth, Github
 
 # ---------------------------------------------------------------------------
 # Environment — read once at module level so all functions share the values.
@@ -81,6 +83,25 @@ dedup_key = ""
 pr_ref = None
 changed_files = []
 
+
+def append_diff(filename: str, patch: str | None, limit: int) -> bool:
+    """Append one changed file while keeping the collected diff within its limit."""
+    global diff_text
+    remaining = limit - len(diff_text)
+    if remaining <= 0:
+        return False
+
+    entry = f"File: {filename}\nPatch:\n{patch or ''}\n\n"
+    if len(entry) > remaining:
+        marker = "\n[Diff truncated...]"
+        diff_text += entry[:max(0, remaining - len(marker))]
+        diff_text += marker[:remaining]
+        return False
+
+    diff_text += entry
+    return True
+
+
 # ---------------------------------------------------------------------------
 # Event routing — collect the diff and metadata for push vs pull_request.
 # ---------------------------------------------------------------------------
@@ -104,9 +125,7 @@ if event_name == "push":
 
     for file in commit.files:
         changed_files.append(file.filename)
-        diff_text += f"File: {file.filename}\nPatch:\n{file.patch}\n\n"
-        if len(diff_text) > 10000:
-            diff_text += "\n[Diff truncated...]"
+        if not append_diff(file.filename, file.patch, 10000):
             break
 
 elif event_name == "pull_request":
@@ -123,9 +142,7 @@ elif event_name == "pull_request":
 
     for file in pr.get_files():
         changed_files.append(file.filename)
-        diff_text += f"File: {file.filename}\nPatch:\n{file.patch}\n\n"
-        if len(diff_text) > 80000:
-            diff_text += "\n[Diff truncated...]"
+        if not append_diff(file.filename, file.patch, 80000):
             break
 else:
     exit(0)
@@ -151,10 +168,11 @@ def was_already_closed(title_keyword: str) -> bool:
 
 def build_permalink(filename: str, line: int = 1) -> str:
     """Build a GitHub blob permalink for a file and line number."""
-    sha = os.environ.get("COMMIT_SHA") or ""
-    if not sha and pr_ref:
-        sha = pr_ref.head.sha
-    return f"https://github.com/{repo_name}/blob/{sha}/{filename}#L{line}"
+    sha = pr_ref.head.sha if pr_ref else os.environ.get("COMMIT_SHA", "")
+    safe_sha = quote(sha, safe="")
+    safe_filename = quote(filename, safe="/")
+    safe_line = max(1, int(line))
+    return f"https://github.com/{repo_name}/blob/{safe_sha}/{safe_filename}#L{safe_line}"
 
 
 # ---------------------------------------------------------------------------
@@ -454,17 +472,71 @@ def call_model(prompt: str, retries: int = 3, delay: int = 5) -> dict:
         if attempt < retries - 1:
             time.sleep(delay)
 
-    print("All attempts failed. Exiting gracefully.")
-    exit(0)
+    raise RuntimeError("All model request attempts failed.")
+
+
+def validate_model_result(result: object) -> dict:
+    """Validate and constrain model output before using it in GitHub API calls."""
+    if not isinstance(result, dict):
+        raise ValueError("The analysis response must be a JSON object.")
+
+    title = result.get("issue_title")
+    body = result.get("issue_body")
+    if not isinstance(title, str) or not isinstance(body, str):
+        raise ValueError("The analysis response is missing a title or issue body.")
+
+    title = re.sub(r"[\x00-\x1f\x7f]+", " ", title).strip()[:256]
+    body = body.replace("\x00", "").strip()[:60000]
+    if not title or not body:
+        raise ValueError("The analysis response contains an empty title or issue body.")
+
+    severity = result.get("severity", "medium")
+    severity = severity.lower() if isinstance(severity, str) else "medium"
+    if severity not in {"critical", "high", "elevated", "medium", "moderate", "low", "informational"}:
+        severity = "medium"
+
+    known_labels = {
+        "bug", "enhancement", "documentation", "security", "performance",
+        "dependencies", "refactor", "good first issue", "help wanted",
+        "needs triage", "wontfix", "duplicate",
+    }
+    raw_labels = result.get("labels", [])
+    if not isinstance(raw_labels, list):
+        raw_labels = []
+    labels = sorted({
+        label for label in raw_labels
+        if isinstance(label, str) and label in known_labels
+    })
+
+    affected_file = result.get("affected_file", "")
+    if not isinstance(affected_file, str) or affected_file not in changed_files:
+        affected_file = ""
+
+    try:
+        affected_line = max(1, min(1_000_000, int(result.get("affected_line", 1))))
+    except (TypeError, ValueError, OverflowError):
+        affected_line = 1
+
+    summary = result.get("summary", "")
+    summary = summary.replace("\x00", "").strip()[:4000] if isinstance(summary, str) else ""
+    return {
+        "issue_title": title,
+        "issue_body": body,
+        "severity": severity,
+        "labels": labels,
+        "affected_file": affected_file,
+        "affected_line": affected_line,
+        "summary": summary,
+    }
 
 
 # ---------------------------------------------------------------------------
 # Main execution — call the model and post the results to GitHub.
 # ---------------------------------------------------------------------------
 
-result = call_model(prompt)
+result = validate_model_result(call_model(prompt))
 
-title_keyword = result.get("issue_title", "")[:40]
+title_keyword = result["issue_title"][:40]
 if was_already_closed(title_keyword):
     exit(0)
 
@@ -491,7 +563,7 @@ severity_label_map = {
     "informational": "severity: informational",
 }
 extra_labels = [severity_label_map.get(severity, "severity: medium")]
-all_labels = list(set(result.get("labels", []) + extra_labels))
+all_labels = sorted(set(result["labels"] + extra_labels))
 
 issue = repo.create_issue(
     title=result["issue_title"],

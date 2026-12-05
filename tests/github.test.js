@@ -15,6 +15,13 @@ test('GitHub fetch caches reads and preserves actual counts', async (t) => {
     assert.equal(first.repository.stars, 12); assert.equal(first.repository.languages[0].percent, 75); assert.equal(first.repository.contributors.length, 1);
     await fetchRepository('test', 'cache-check'); assert.equal(calls, 4);
 });
+test('an already-aborted request never returns cached data', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => Response.json({ name: 'never-requested' }));
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(fetchRepository('test', 'aborted-cache-check', controller.signal), { name: 'AbortError' });
+});
+
 test('optional endpoints may fail without losing the card', async (t) => {
     t.mock.method(globalThis, 'fetch', async (url) => {
         if (url.endsWith('/languages')) return new Response('', { status: 500 });
